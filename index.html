@@ -1,0 +1,187 @@
+<style>
+  #quiz-container {
+    max-width: 600px;
+    margin: 40px auto;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    color: #333;
+    background: #fff;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  }
+  .quiz-step { display: none; }
+  .quiz-step.active { display: block; animation: fadeIn 0.4s ease-in; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  h2.question-title { font-size: 1.4rem; margin-bottom: 5px; line-height: 1.3; color: #333 !important; }
+  p.question-subtext { font-size: 0.9rem; color: #666 !important; margin-bottom: 20px; font-style: italic; }
+  .answer-btn {
+    display: block; width: 100%; text-align: left; padding: 15px;
+    margin-bottom: 12px; border: 2px solid #eaeaea; border-radius: 8px;
+    background: #fafafa; color: #333 !important; font-size: 1rem; cursor: pointer; transition: all 0.2s;
+  }
+  .answer-btn:hover { border-color: #0056b3; background: #f0f7ff; color: #333 !important; }
+  .email-gate { text-align: center; color: #333 !important; }
+  .email-input {
+    width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 1rem; box-sizing: border-box; color: #333 !important;
+  }
+  .submit-btn {
+    background: #0056b3; color: white !important; border: none; padding: 14px 24px;
+    font-size: 1.1rem; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold;
+  }
+  .submit-btn:hover { background: #004494; }
+  .results-box {
+    background: #f8f9fa; padding: 25px; border-radius: 10px; border-left: 5px solid #0056b3;
+    margin-top: 20px; text-align: left; color: #333 !important;
+  }
+  .tier-title { color: #0056b3; margin-top: 15px; margin-bottom: 5px; font-size: 1.1rem;}
+  .school-name { font-weight: bold; font-size: 1.1rem; margin: 0; color: #333 !important; }
+  .progress-bar { height: 6px; background: #eaeaea; border-radius: 3px; margin-bottom: 20px; }
+  .progress-fill { height: 100%; background: #0056b3; border-radius: 3px; width: 0%; transition: width 0.3s; }
+</style>
+
+<div id="quiz-container">
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+  <div class="quiz-step active" id="step-0">
+    <h2 class="question-title">Quiz: What's Your Med School Destiny? 🩺</h2>
+    <p class="question-subtext">Find out which of the 3 pathways to an M.D. you should be targeting right now—before you even step foot on a college campus.</p>
+    <button class="submit-btn" onclick="window.topDog_nextStep(1)">Start the Quiz</button>
+  </div>
+
+  <div id="questions-container"></div>
+
+  <div class="quiz-step" id="step-gate">
+    <div class="email-gate">
+      <h2>Your Med School Strategy is Ready!</h2>
+      <p>I've analyzed your answers and found the exact pre-med pathway you should target. Enter your email to reveal your results and example schools instantly.</p>
+      
+      <form id="email-form" onsubmit="window.topDog_revealResults(event)">
+        <input type="email" id="user-email" name="email" class="email-input" placeholder="Enter your best email..." required>
+        <button type="submit" id="submit-btn-text" class="submit-btn">Show My Pathway</button>
+      </form>
+      
+      <p style="font-size: 0.8rem; color: #888; margin-top: 15px;">We respect your privacy. No spam.</p>
+    </div>
+  </div>
+
+  <div class="quiz-step" id="step-results">
+    <h2>Your Ideal Pathway: <br><span id="res-archetype" style="color:#0056b3;"></span></h2>
+    <p id="res-desc" style="font-style: italic;"></p>
+    <div class="results-box">
+      <h3 style="margin-top:0;">Example Programs to Target:</h3>
+      <p class="tier-title">The Dream / Reach Example</p>
+      <p class="school-name" id="res-tier1"></p>
+      <p class="tier-title">The Strategic / Regional Powerhouse</p>
+      <p class="school-name" id="res-tier2"></p>
+      <p class="tier-title">The Strong Fit Example</p>
+      <p class="school-name" id="res-tier3"></p>
+    </div>
+    <p style="margin-top:20px; font-size: 0.95rem;"><em>Check your inbox! I'll be in touch soon. Reply to my email if you want help building a customized college list based on these results!</em></p>
+  </div>
+</div>
+
+<script>
+  const archetypes = {
+    A: { name: "High School Direct Entry (BS/MD)", desc: "You are an academic powerhouse. BS/MD programs (spanning 6 to 8 years) let you apply right now, in high school, and get accepted into undergrad and med school at the exact same time. The catch? It's ultra-competitive." },
+    B: { name: "Early Assurance Programs (EAP)", desc: "You should apply to undergraduate colleges that have strong 'feeder' or Early Assurance agreements with medical schools. You don't apply to the med school now, but you apply during the spring of your sophomore year of college—often bypassing the MCAT entirely!" },
+    C: { name: "The Traditional Pre-Med Grind", desc: "You are taking the classic route, and there is zero shame in that! Your goal right now is simply to get into the undergraduate college where you will thrive the most, get the best grades, and get the most personalized attention (look closely at Liberal Arts Colleges)." }
+  };
+
+  const db = {
+    A: { tier1: "Brown University (PLME) - 8 years, no MCAT", tier2: "Penn State / Sidney Kimmel - 7 years, highly accelerated", tier3: "UMKC - 6 years, strong regional focus" },
+    B: { tier1: "Mt. Sinai (FlexMed) - Apply sophomore year from any college", tier2: "Tufts University EAP - Available to Tufts & partner school sophomores", tier3: "SUNY Upstate EAP - Partners with many SUNY and private colleges" },
+    C: { tier1: "Amherst College - Massive med school admit rate (often 80%+)", tier2: "Bowdoin College - Elite pre-med advising and small classes", tier3: "Pomona College - Incredible faculty letters of recommendation" }
+  };
+
+  const questions = [
+    { q: "Let’s talk high school stats. Be brutally honest, what does the academic profile look like right now?", sub: "This dictates your immediate options.", answers: [{ text: "Top 5% of the class. 1500+ SAT / 34+ ACT. AP Biology is basically a light hobby.", scores: {A:1} }, { text: "Really strong. Great GPA and solid test scores, but maybe not 'top 1%'. Ready to prove myself once I get to college.", scores: {B:1} }, { text: "Great student, but I'm looking to grow. I want a college where I can build a killer resume with clinical hours and upward GPA trends.", scores: {C:1} }] },
+    { q: "How do you feel about the 'C' word (Commitment)?", sub: "Med school is a long haul. How soon do you want to lock it in?", answers: [{ text: "Put a ring on it. I want to know where I’m going to medical school before I even buy my freshman dorm mini-fridge.", scores: {A:1} }, { text: "I'm not ready to marry a med school right now, but I'd happily sign a binding contract during my sophomore year of college.", scores: {B:1} }, { text: "Don’t fence me in! I want to play the field and apply to all the big names (Harvard, Hopkins, etc.) when I'm 21.", scores: {C:1} }] },
+    { q: "What is the ideal college experience?", sub: "Think about the next four years.", answers: [{ text: "Fast and focused. I don't care about a traditional 4-year experience if it means I can get my M.D. in 6 or 7 years.", scores: {A:1} }, { text: "I want a normal freshman year, but I want a college that has a specific 'pipeline' to a medical school so I can lock down my future early.", scores: {B:1} }, { text: "The classic experience. I want to take cool electives, maybe major in the humanities, and actually enjoy undergrad.", scores: {C:1} }] },
+    { q: "What is your relationship status with the MCAT?", sub: "The dreaded medical college admission test.", answers: [{ text: "If there’s a loophole where I don’t have to take it (or just hit a bare-minimum score to stay in my program), I want in.", scores: {A:1} }, { text: "I would give my left arm to skip the MCAT. If I get good grades in college, I want a pass.", scores: {B:1} }, { text: "It’s a necessary evil. I’ll buy the prep books and grind it out during my junior year of college like everyone else.", scores: {C:1} }] },
+    { q: "How do you want to handle the pressure of applying to medical school?", sub: "Pick your poison.", answers: [{ text: "Let's get all the crying and stress out of the way right now during senior year of high school.", scores: {A:1} }, { text: "I want to bypass the absolute bloodbath. Let me handle it as a college sophomore before the classes get too insane.", scores: {B:1} }, { text: "I perform well under pressure. I’m ready to compete in the national applicant pool when I'm an upperclassman.", scores: {C:1} }] }
+  ];
+
+  let currentStep = 0;
+  let userScores = { A:0, B:0, C:0 };
+  let recordedAnswers = {};
+
+  const container = document.getElementById("questions-container");
+  
+  // Build the questions using indices to avoid string-escaping bugs
+  questions.forEach((q, qIndex) => {
+    let html = `<div class="quiz-step" id="step-${qIndex + 1}">
+                  <h2 class="question-title">${qIndex + 1}. ${q.q}</h2>
+                  <p class="question-subtext">${q.sub}</p>`;
+
+    q.answers.forEach((ans, aIndex) => {
+      html += `<button class="answer-btn" onclick="window.topDog_recordAnswer(${qIndex}, ${aIndex})">${ans.text}</button>`;
+    });
+    html += `</div>`;
+    container.innerHTML += html;
+  });
+
+  window.topDog_nextStep = function(stepNum) {
+    document.querySelectorAll('.quiz-step').forEach(el => el.classList.remove('active'));
+    if (stepNum > questions.length) {
+      document.getElementById('step-gate').classList.add('active');
+    } else {
+      document.getElementById(`step-${stepNum}`).classList.add('active');
+    }
+    document.getElementById('progress').style.width = Math.min((stepNum / (questions.length + 1)) * 100, 100) + "%";
+    currentStep = stepNum;
+  };
+
+  window.topDog_recordAnswer = function(qIndex, aIndex) {
+    // Retrieve the text and scores directly from the object using the indices
+    let qText = questions[qIndex].q;
+    let ansText = questions[qIndex].answers[aIndex].text;
+    let scores = questions[qIndex].answers[aIndex].scores;
+
+    recordedAnswers[qText] = ansText; 
+    for (let arch in scores) { userScores[arch] += scores[arch]; }
+    window.topDog_nextStep(currentStep + 1);
+  };
+
+  window.topDog_revealResults = function(event) {
+    event.preventDefault(); 
+    document.getElementById('submit-btn-text').innerText = "Analyzing your profile...";
+    let userEmail = document.getElementById("user-email").value;
+
+    let winningArch = Object.keys(userScores).reduce((a, b) => userScores[a] > userScores[b] ? a : b);
+    let archData = archetypes[winningArch];
+    let schools = db[winningArch];
+
+    function forceShowResults() {
+      document.getElementById("res-archetype").innerText = archData.name;
+      document.getElementById("res-desc").innerText = archData.desc;
+      document.getElementById("res-tier1").innerText = schools.tier1;
+      document.getElementById("res-tier2").innerText = schools.tier2;
+      document.getElementById("res-tier3").innerText = schools.tier3;
+
+      document.querySelectorAll('.quiz-step').forEach(el => el.classList.remove('active'));
+      document.getElementById('step-results').classList.add('active');
+    }
+
+    let emailPayload = {
+        email: userEmail,
+        _subject: "New Med School Quiz Lead: " + userEmail,
+        "--- FINAL RESULT ---": "",
+        "Recommended Pathway": archData.name,
+        "--- STUDENT ANSWERS ---": ""
+    };
+
+    let qNum = 1;
+    for (const [question, answer] of Object.entries(recordedAnswers)) {
+        emailPayload[`Q${qNum}: ${question}`] = answer;
+        qNum++;
+    }
+
+    fetch("https://formsubmit.co/ajax/ariel@topdogcollege.com", {
+        method: "POST",
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(emailPayload)
+    }).then(() => { forceShowResults(); })
+      .catch(() => { forceShowResults(); });
+  };
+</script>
